@@ -1,10 +1,9 @@
-import sys
 from .constants import REQUIRED_KEYS
 from .types import Coordinate
 from .helpers import parse_coordinate, parse_boolean
 
 
-class MazeGenerator():
+class MazeGenerator:
     def __init__(self, config_file: str = "config.txt") -> None:
         self.width: int = 0
         self.height: int = 0
@@ -25,8 +24,13 @@ class MazeGenerator():
                 for line_number, line in enumerate(file, start=1):
                     line = line.strip()
 
-                    if not line or "=" not in line or line.startswith("#"):
+                    if not line or line.startswith("#"):
                         continue
+
+                    if "=" not in line:
+                        raise ValueError(
+                            f"Invalid format - line {line_number}"
+                        )
 
                     key, value = line.split("=", 1)
                     key = key.strip().upper()
@@ -36,9 +40,16 @@ class MazeGenerator():
                         raise ValueError(
                             f"Missing key - line {line_number}"
                         )
+
                     if not value:
                         raise ValueError(
-                            f"Missing value for {key} - line {line_number}"
+                            f"Missing value for '{key}' - line {line_number}"
+                        )
+
+                    if key in loaded_keys:
+                        raise ValueError(
+                            f"Duplicate key '{key}' "
+                            f"- line {line_number}"
                         )
 
                     match key:
@@ -56,6 +67,11 @@ class MazeGenerator():
                             self.is_perfect = parse_boolean(value)
                         case "SEED":
                             self.seed = int(value)
+                        case _:
+                            raise ValueError(
+                                f"Unknown configuration key '{key}' "
+                                f"- line {line_number}"
+                            )
 
                     loaded_keys.add(key)
 
@@ -66,9 +82,8 @@ class MazeGenerator():
                     "Missing required key(s): "
                     f"{', '.join(missing_keys)}"
                 )
-        except Exception as e:
-            print(f"[Error] {e} ({config_file})")
-            sys.exit(1)
+        except (OSError, ValueError) as e:
+            raise ValueError(f"{e} ({config_file})") from e
 
     def _validate_config(self, config_file: str) -> None:
         try:
@@ -83,13 +98,19 @@ class MazeGenerator():
                 ("EXIT", self.exit)
             ):
                 if x < 0 or y < 0:
-                    raise ValueError(f"{name} coordinates must be non-negative")
+                    raise ValueError(
+                        f"{name} coordinates must be non-negative"
+                    )
 
                 if x >= self.width or y >= self.height:
                     raise ValueError(f"{name} coordinates out of bounds")
 
             if self.entry == self.exit:
-                raise ValueError("ENTRY and EXIT coordinates must be different")
-        except Exception as e:
-            print(f"[Error] {e} ({config_file})")
-            sys.exit(1)
+                raise ValueError(
+                    "ENTRY and EXIT coordinates must be different"
+                )
+
+            if self.seed is not None and self.seed < 0:
+                raise ValueError("SEED must be non-negative")
+        except ValueError as e:
+            raise ValueError(f"{e} ({config_file})") from e
