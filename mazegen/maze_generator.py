@@ -1,0 +1,79 @@
+from .constants import REQUIRED_KEYS
+from .types import Coordinate
+from .helpers import parse_coordinate, parse_boolean
+
+
+class MazeGenerator():
+    def __init__(self, config_file: str = "config.txt") -> None:
+        self.width: int = 0
+        self.height: int = 0
+        self.entry: Coordinate = (0, 0)
+        self.exit: Coordinate = (0, 0)
+        self.output_file: str = "output.txt"
+        self.is_perfect: bool = False
+        self.seed: int | None = None
+
+        self._load_config(config_file)
+
+    def _load_config(self, config_file: str) -> None:
+        loaded_keys: set[str] = set()
+
+        try:
+            with open(config_file, "r", encoding="utf-8") as file:
+                for line_number, line in enumerate(file, start=1):
+                    line = line.strip()
+
+                    if not line or "=" not in line or line.startswith("#"):
+                        continue
+
+                    key, value = line.split("=", 1)
+                    key = key.strip().upper()
+                    value = value.strip()
+
+                    if not key:
+                        raise ValueError(
+                            f"Missing key - line {line_number}"
+                        )
+                    if not value:
+                        raise ValueError(
+                            f"Missing value for {key} - line {line_number}"
+                        )
+
+                    match key:
+                        case "WIDTH":
+                            self.width = int(value)
+
+                            if self.width <= 0:
+                                raise ValueError(
+                                    "WIDTH must be greater than 0"
+                                )
+                        case "HEIGHT":
+                            self.height = int(value)
+
+                            if self.height <= 0:
+                                raise ValueError(
+                                    "HEIGHT must be greater than 0"
+                                )
+                        case "ENTRY":
+                            self.entry = parse_coordinate(value)
+                        case "EXIT":
+                            self.exit = parse_coordinate(value)
+                        case "OUTPUT_FILE":
+                            self.output_file = value
+                        case "PERFECT":
+                            self.is_perfect = parse_boolean(value)
+                        case "SEED":
+                            self.seed = int(value)
+
+                    loaded_keys.add(key)
+
+            missing_keys: list[str] = sorted(REQUIRED_KEYS - loaded_keys)
+
+            if missing_keys:
+                raise ValueError(
+                    "Missing required key(s): "
+                    f"{', '.join(missing_keys)}"
+                )
+        except Exception as e:
+            print(f"[Error] {e} ({config_file})")
+            exit(1)
