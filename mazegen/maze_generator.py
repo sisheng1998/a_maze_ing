@@ -1,3 +1,4 @@
+import sys
 from .constants import REQUIRED_KEYS
 from .types import Coordinate
 from .helpers import parse_coordinate, parse_boolean
@@ -14,6 +15,7 @@ class MazeGenerator():
         self.seed: int | None = None
 
         self._load_config(config_file)
+        self._validate_config(config_file)
 
     def _load_config(self, config_file: str) -> None:
         loaded_keys: set[str] = set()
@@ -42,18 +44,8 @@ class MazeGenerator():
                     match key:
                         case "WIDTH":
                             self.width = int(value)
-
-                            if self.width <= 0:
-                                raise ValueError(
-                                    "WIDTH must be greater than 0"
-                                )
                         case "HEIGHT":
                             self.height = int(value)
-
-                            if self.height <= 0:
-                                raise ValueError(
-                                    "HEIGHT must be greater than 0"
-                                )
                         case "ENTRY":
                             self.entry = parse_coordinate(value)
                         case "EXIT":
@@ -76,4 +68,28 @@ class MazeGenerator():
                 )
         except Exception as e:
             print(f"[Error] {e} ({config_file})")
-            exit(1)
+            sys.exit(1)
+
+    def _validate_config(self, config_file: str) -> None:
+        try:
+            if self.width <= 0:
+                raise ValueError("WIDTH must be greater than 0")
+
+            if self.height <= 0:
+                raise ValueError("HEIGHT must be greater than 0")
+
+            for name, (x, y) in (
+                ("ENTRY", self.entry),
+                ("EXIT", self.exit)
+            ):
+                if x < 0 or y < 0:
+                    raise ValueError(f"{name} coordinates must be non-negative")
+
+                if x >= self.width or y >= self.height:
+                    raise ValueError(f"{name} coordinates out of bounds")
+
+            if self.entry == self.exit:
+                raise ValueError("ENTRY and EXIT coordinates must be different")
+        except Exception as e:
+            print(f"[Error] {e} ({config_file})")
+            sys.exit(1)
